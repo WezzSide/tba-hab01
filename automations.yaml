@@ -1,0 +1,90 @@
+- id: tba_sentinel_patch_advisory_v1
+  alias: TBA / SENTINEL / Patch advisory
+  description: 'S-05: notify when an update for Home Assistant, an app, firmware or
+    a custom integration becomes available, including a newer version arriving while
+    an update is already pending. Advisory only; updates are applied manually after
+    a backup.'
+  triggers:
+  - trigger: state
+    entity_id:
+    - update.home_assistant_core_update
+    - update.home_assistant_operating_system_update
+    - update.home_assistant_supervisor_update
+    - update.matter_server_update
+    - update.terminal_ssh_update
+    - update.piper_update
+    - update.speech_to_phrase_update
+    - update.tailscale_update
+    - update.fritzbox_fritz_os
+    - update.home_assistant_skyconnect_0a9e099f_firmware
+    - update.ha_mcp_manage_home_assistant_with_ai
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.to_state is not none and trigger.to_state.state ==
+      ''on'' and (trigger.from_state is none or trigger.from_state.state != ''on''
+      or trigger.from_state.attributes.latest_version != trigger.to_state.attributes.latest_version)
+      }}'
+  actions:
+  - action: persistent_notification.create
+    data:
+      title: TBA SENTINEL — Update beschikbaar
+      message: '{{ trigger.to_state.attributes.friendly_name }}: {{ trigger.to_state.attributes.installed_version
+        }} → {{ trigger.to_state.attributes.latest_version }}'
+      notification_id: tba_patch_{{ trigger.entity_id }}
+  - action: notify.mobile_app_pixel_10_pro
+    continue_on_error: true
+    data:
+      title: TBA SENTINEL — Update beschikbaar
+      message: '{{ trigger.to_state.attributes.friendly_name }}: {{ trigger.to_state.attributes.installed_version
+        }} → {{ trigger.to_state.attributes.latest_version }}'
+      data:
+        tag: tba_patch_{{ trigger.entity_id }}
+  mode: queued
+  max: 10
+- id: tba_fortress_backup_health_v1
+  alias: TBA / FORTRESS / Backup health
+  description: 'F-01: notify when the automatic backup fails, or when the last successful
+    backup is missing or older than 36 hours. Waits 5 minutes after a restart so the
+    backup sensors are loaded. Critical alert: ignores the automation hold and always
+    leaves a persistent notification, also when the phone is unreachable.'
+  triggers:
+  - trigger: state
+    entity_id: event.backup_automatic_backup
+    id: event
+  - trigger: time
+    at: 09:00:00
+    id: daily
+  - trigger: homeassistant
+    event: start
+    id: start
+  conditions: []
+  actions:
+  - if:
+    - condition: trigger
+      id: start
+    then:
+    - delay: 00:05:00
+  - condition: template
+    value_template: '{% set last = as_timestamp(states(''sensor.backup_last_successful_automatic_backup''),
+      0) %}{% if trigger.id == ''event'' %}{{ trigger.to_state is not none and trigger.to_state.attributes.event_type
+      == ''failed'' }}{% else %}{{ as_timestamp(now()) - last > 36 * 3600 }}{% endif
+      %}'
+  - variables:
+      tba_message: '{% if trigger.id == ''event'' %}De automatische back-up is mislukt:
+        {{ trigger.to_state.attributes.failed_reason or ''onbekende reden'' }}.{%
+        else %}Laatste geslaagde back-up: {{ states(''sensor.backup_last_successful_automatic_backup'')
+        }}. Dat is ouder dan 36 uur of onbekend.{% endif %}'
+  - action: persistent_notification.create
+    data:
+      title: TBA FORTRESS — Back-up
+      message: '{{ tba_message }}'
+      notification_id: tba_backup_health
+  - action: notify.mobile_app_pixel_10_pro
+    continue_on_error: true
+    data:
+      title: TBA FORTRESS — Back-up
+      message: '{{ tba_message }}'
+      data:
+        tag: tba_backup_health
+  mode: queued
+  max: 5

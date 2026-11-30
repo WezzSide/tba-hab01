@@ -1,0 +1,10 @@
+# TBA Void (blueprint §10): red only for critical status, cyan for controls
+TBA Void:
+  primary-color: '#27F3FF'
+  accent-color: '#27F3FF'
+  primary-background-color: '#050608'
+  secondary-background-color: '#121317'
+  card-background-color: '#121317'
+  primary-text-color: '#E5E7EB'
+  secondary-text-color: '#9CA3AF'
+  error-color: '#FF1744'

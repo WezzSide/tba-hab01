@@ -1,0 +1,47 @@
+# TBA / ORACLE — Dutch sentences; answers live in packages/tba_oracle.yaml
+language: "nl"
+intents:
+  TbaOracleIdentity:
+    data:
+      - sentences:
+          - "wie ben (jij|je)"
+          - "hoe heet (jij|je)"
+          - "wat kun (jij|je) [allemaal]"
+
+  TbaOracleStatus:
+    data:
+      - sentences:
+          - "hoe staat het huis ervoor"
+          - "(wat is|geef [me]) de status van het huis"
+          - "huisstatus"
+
+  TbaOracleSetMode:
+    data:
+      - sentences:
+          - "zet [de] [huis]modus op {mode}"
+          - "[huis]modus {mode}"
+
+  TbaOracleHold:
+    data:
+      - sentences:
+          - "(zet|pauzeer) [de] automatiseringen [op pauze]"
+        slots:
+          hold: "on"
+      - sentences:
+          - "hervat [de] automatiseringen"
+        slots:
+          hold: "off"
+
+lists:
+  mode:
+    values:
+      - in: "thuis"
+        out: "Home"
+      - in: "afwezig"
+        out: "Away"
+      - in: "nacht"
+        out: "Night"
+      - in: "gasten"
+        out: "Guest"
+      - in: "onderhoud"
+        out: "Maintenance"

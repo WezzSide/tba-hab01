@@ -1,0 +1,17 @@
+# Runtime state, databases, credentials and caches stay out of version control
+.storage/
+.cloud/
+.cache/
+.ha_mcp/
+.ha_run.lock
+.HA_VERSION
+*.db
+*.db-shm
+*.db-wal
+*.log
+*.log.*
+secrets.yaml
+deps/
+tts/
+__pycache__/
+custom_components/

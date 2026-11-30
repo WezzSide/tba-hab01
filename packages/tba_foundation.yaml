@@ -1,0 +1,44 @@
+# TBA / FOUNDATION — helpers, notification test and recorder baseline (blueprint §8)
+#
+# The helpers are control signals, not enforcement: every non-critical
+# automation must check hold/mode itself. Critical alerts ignore the hold.
+
+input_select:
+  tba_operating_mode:
+    name: TBA operating mode
+    options:
+      - Home
+      - Away
+      - Night
+      - Guest
+      - Maintenance
+    icon: mdi:shield-home
+
+input_boolean:
+  tba_automation_hold:
+    name: TBA non-critical automation hold
+    icon: mdi:pause-circle
+
+script:
+  tba_notification_test:
+    alias: TBA / FORTRESS / Notification test
+    mode: single
+    sequence:
+      - action: persistent_notification.create
+        data:
+          title: TBA HABITAT — Test
+          message: Benign notification test completed.
+          notification_id: tba_notification_test
+      # Exercises the same phone channel the critical alerts use.
+      - action: notify.mobile_app_pixel_10_pro
+        continue_on_error: true
+        data:
+          title: TBA HABITAT — Test
+          message: Benign notification test completed.
+          data:
+            tag: tba_notification_test
+
+recorder:
+  purge_keep_days: 10
+  auto_purge: true
+  auto_repack: true

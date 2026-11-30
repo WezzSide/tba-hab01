@@ -1,0 +1,43 @@
+# TBA / ORACLE — local Assist answers for custom_sentences/nl/tba_oracle.yaml
+#
+# Deterministic only: no LLM, and nothing here touches locks, alarms or power.
+
+intent_script:
+  TbaOracleIdentity:
+    speech:
+      text: >-
+        Ik ben Oracle, de assistent van TBA Habitat. Ik kan apparaten bedienen,
+        de modus van het huis wijzigen en je vertellen hoe het huis ervoor staat.
+
+  TbaOracleStatus:
+    speech:
+      text: >-
+        {% set modes = {'Home': 'thuis', 'Away': 'afwezig', 'Night': 'nacht', 'Guest': 'gasten', 'Maintenance': 'onderhoud'} %}
+        De modus staat op {{ modes.get(states('input_select.tba_operating_mode'), 'onbekend') }}.
+        {% set thuis = states.person | selectattr('state', 'eq', 'home') | map(attribute='name') | list %}
+        {% if thuis %}Thuis: {{ thuis | join(' en ') }}.{% else %}Er is niemand thuis.{% endif %}
+        {% if is_state('input_boolean.tba_automation_hold', 'on') %}Niet-kritieke automatiseringen staan op pauze.{% endif %}
+        {% if is_state('binary_sensor.fritzbox_verbinding', 'on') %}De internetverbinding werkt.
+        {% elif is_state('binary_sensor.fritzbox_verbinding', 'off') %}De internetverbinding ligt eruit.
+        {% else %}De status van de internetverbinding is onbekend.{% endif %}
+
+  TbaOracleSetMode:
+    action:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.tba_operating_mode
+        data:
+          option: "{{ mode }}"
+    speech:
+      text: >-
+        {% set modes = {'Home': 'thuis', 'Away': 'afwezig', 'Night': 'nacht', 'Guest': 'gasten', 'Maintenance': 'onderhoud'} %}
+        De modus staat nu op {{ modes[mode] }}.
+
+  TbaOracleHold:
+    action:
+      - action: "input_boolean.turn_{{ hold }}"
+        target:
+          entity_id: input_boolean.tba_automation_hold
+    speech:
+      text: >-
+        Niet-kritieke automatiseringen {{ 'staan nu op pauze' if hold == 'on' else 'lopen weer' }}.
