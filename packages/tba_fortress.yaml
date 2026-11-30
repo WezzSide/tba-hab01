@@ -1,0 +1,49 @@
+# TBA / FORTRESS — backup and recovery (blueprint §8)
+#
+# Critical: nothing here checks the automation hold.
+
+automation:
+  - id: tba_fortress_backup_health_v1
+    alias: TBA / FORTRESS / Backup health
+    description: >-
+      F-01: notify when the automatic backup fails, or when the last successful
+      backup is missing or older than 36 hours. Waits 5 minutes after a restart
+      so the backup sensors are loaded. Critical alert: ignores the automation
+      hold.
+    triggers:
+      - trigger: state
+        entity_id: event.backup_automatic_backup
+        id: event
+      - trigger: time
+        at: "09:00:00"
+        id: daily
+      - trigger: homeassistant
+        event: start
+        id: start
+    conditions: []
+    actions:
+      - if:
+          - condition: trigger
+            id: start
+        then:
+          - delay: "00:05:00"
+      - condition: template
+        value_template: >-
+          {% set last = as_timestamp(states('sensor.backup_last_successful_automatic_backup'), 0) %}
+          {% if trigger.id == 'event' %}
+          {{ trigger.to_state is not none and trigger.to_state.attributes.event_type == 'failed' }}
+          {% else %}
+          {{ as_timestamp(now()) - last > 36 * 3600 }}
+          {% endif %}
+      - action: script.tba_notify
+        data:
+          title: TBA FORTRESS — Back-up
+          tag: tba_backup_health
+          message: >-
+            {% if trigger.id == 'event' %}De automatische back-up is mislukt:
+            {{ trigger.to_state.attributes.failed_reason or 'onbekende reden' }}.
+            {% else %}Laatste geslaagde back-up:
+            {{ states('sensor.backup_last_successful_automatic_backup') }}.
+            Dat is ouder dan 36 uur of onbekend.{% endif %}
+    mode: queued
+    max: 5

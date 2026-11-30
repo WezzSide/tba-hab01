@@ -1,0 +1,164 @@
+# TBA / SENTINEL — system, network and access monitoring (blueprint §8)
+#
+# Advisory and critical alerts only: nothing here changes the system, and
+# nothing here checks the automation hold.
+
+automation:
+  - id: tba_sentinel_patch_advisory_v1
+    alias: TBA / SENTINEL / Patch advisory
+    description: >-
+      S-05: notify when an update for Home Assistant, an app, firmware or a
+      custom integration becomes available, including a newer version arriving
+      while an update is already pending. Advisory only; updates are applied
+      manually after a backup.
+    triggers:
+      - trigger: state
+        entity_id:
+          - update.home_assistant_core_update
+          - update.home_assistant_operating_system_update
+          - update.home_assistant_supervisor_update
+          - update.matter_server_update
+          - update.terminal_ssh_update
+          - update.piper_update
+          - update.speech_to_phrase_update
+          - update.tailscale_update
+          - update.fritzbox_fritz_os
+          - update.home_assistant_skyconnect_0a9e099f_firmware
+          - update.ha_mcp_manage_home_assistant_with_ai
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.to_state is not none and trigger.to_state.state == 'on'
+             and (trigger.from_state is none
+                  or trigger.from_state.state != 'on'
+                  or trigger.from_state.attributes.latest_version
+                     != trigger.to_state.attributes.latest_version) }}
+    actions:
+      - action: script.tba_notify
+        data:
+          title: TBA SENTINEL — Update beschikbaar
+          tag: "tba_patch_{{ trigger.entity_id }}"
+          message: >-
+            {{ trigger.to_state.attributes.friendly_name }}:
+            {{ trigger.to_state.attributes.installed_version }} →
+            {{ trigger.to_state.attributes.latest_version }}
+    mode: queued
+    max: 10
+
+  - id: tba_sentinel_disk_usage_v1
+    alias: TBA / SENTINEL / Disk usage
+    description: "S-01: notify when the data disk is more than 80% full for 10 minutes."
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.system_monitor_schijfgebruik
+        above: 80
+        for: "00:10:00"
+    actions:
+      - action: script.tba_notify
+        data:
+          title: TBA SENTINEL — Schijf
+          tag: tba_disk_usage
+          message: >-
+            De schijf is voor {{ states('sensor.system_monitor_schijfgebruik') }}% vol.
+    mode: single
+
+  - id: tba_sentinel_cpu_temperature_v1
+    alias: TBA / SENTINEL / CPU temperature
+    description: "S-02: notify when the processor is hotter than 75 °C for 10 minutes."
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.system_monitor_processortemperatuur
+        above: 75
+        for: "00:10:00"
+    actions:
+      - action: script.tba_notify
+        data:
+          title: TBA SENTINEL — Temperatuur
+          tag: tba_cpu_temperature
+          message: >-
+            De processor is {{ states('sensor.system_monitor_processortemperatuur') }} °C.
+    mode: single
+
+  - id: tba_sentinel_internet_v1
+    alias: TBA / SENTINEL / Internet connection
+    description: >-
+      S-03: notify when the internet connection has been down for 5 minutes,
+      and again when it is back.
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.fritzbox_verbinding
+        from: "on"
+        to: "off"
+        for: "00:05:00"
+        id: down
+      - trigger: state
+        entity_id: binary_sensor.fritzbox_verbinding
+        from: "off"
+        to: "on"
+        id: up
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.id == 'down'
+             or (as_timestamp(now()) - as_timestamp(trigger.from_state.last_changed)) >= 300 }}
+    actions:
+      - action: script.tba_notify
+        data:
+          title: TBA SENTINEL — Internet
+          tag: tba_internet
+          message: >-
+            {% if trigger.id == 'down' %}De internetverbinding ligt er al 5 minuten uit.
+            {% else %}De internetverbinding werkt weer na
+            {{ ((as_timestamp(now()) - as_timestamp(trigger.from_state.last_changed)) / 60) | round(0) | int }}
+            minuten.{% endif %}
+    mode: queued
+    max: 5
+
+  - id: tba_sentinel_external_ip_v1
+    alias: TBA / SENTINEL / External IP change
+    description: "S-04: notify when the external IPv4 address changes."
+    triggers:
+      - trigger: state
+        entity_id: sensor.fritzbox_externe_ip
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.from_state is not none and trigger.to_state is not none
+             and trigger.from_state.state not in ['unknown', 'unavailable', '']
+             and trigger.to_state.state not in ['unknown', 'unavailable', '']
+             and trigger.from_state.state != trigger.to_state.state }}
+    actions:
+      - action: script.tba_notify
+        data:
+          title: TBA SENTINEL — Extern IP
+          tag: tba_external_ip
+          message: >-
+            Het externe IP-adres is gewijzigd van {{ trigger.from_state.state }}
+            naar {{ trigger.to_state.state }}.
+    mode: single
+
+  - id: tba_sentinel_failed_login_v1
+    alias: TBA / SENTINEL / Failed login
+    description: >-
+      S-06: forward Home Assistant's own failed-login and IP-ban notifications
+      to the phone.
+    triggers:
+      - trigger: persistent_notification
+        update_type:
+          - added
+          - updated
+        notification_id: http-login
+      - trigger: persistent_notification
+        update_type:
+          - added
+        notification_id: ip-ban
+    actions:
+      - action: notify.mobile_app_pixel_10_pro
+        continue_on_error: true
+        data:
+          title: TBA SENTINEL — Aanmelding
+          message: "{{ trigger.notification.message }}"
+          data:
+            tag: tba_failed_login
+    mode: queued
+    max: 5

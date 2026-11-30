@@ -20,6 +20,14 @@ intent_script:
         {% if is_state('binary_sensor.fritzbox_verbinding', 'on') %}De internetverbinding werkt.
         {% elif is_state('binary_sensor.fritzbox_verbinding', 'off') %}De internetverbinding ligt eruit.
         {% else %}De status van de internetverbinding is onbekend.{% endif %}
+        {% set backup = as_timestamp(states('sensor.backup_last_successful_automatic_backup'), 0) %}
+        {% if backup == 0 %}Er is geen geslaagde back-up bekend.
+        {% elif as_timestamp(now()) - backup > 36 * 3600 %}De laatste back-up is ouder dan anderhalve dag.
+        {% else %}De laatste back-up is {{ ((as_timestamp(now()) - backup) / 3600) | round(0) | int }} uur oud.{% endif %}
+        {% set updates = states.update | selectattr('state', 'eq', 'on') | list | count %}
+        {% if updates == 1 %}Er staat één update klaar.{% elif updates > 1 %}Er staan {{ updates }} updates klaar.{% endif %}
+        {% set schijf = states('sensor.system_monitor_schijfgebruik') | float(0) %}
+        {% if schijf > 80 %}Let op: de schijf is voor {{ schijf | round(0) | int }} procent vol.{% endif %}
 
   TbaOracleSetMode:
     action:

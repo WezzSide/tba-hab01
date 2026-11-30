@@ -1,4 +1,5 @@
-# TBA / FOUNDATION — helpers, notification test and recorder baseline (blueprint §8)
+# TBA / FOUNDATION — helpers, notification channel, mode transitions and
+# recorder baseline (blueprint §8)
 #
 # The helpers are control signals, not enforcement: every non-critical
 # automation must check hold/mode itself. Critical alerts ignore the hold.
@@ -20,23 +21,165 @@ input_boolean:
     icon: mdi:pause-circle
 
 script:
+  # Single notification channel for every TBA automation. The persistent
+  # notification is written first, so an alert survives an unreachable phone.
+  tba_notify:
+    alias: TBA / FOUNDATION / Notify
+    mode: queued
+    max: 20
+    fields:
+      title:
+        description: Notification title
+        example: TBA FORTRESS — Back-up
+      message:
+        description: Notification text
+      tag:
+        description: Stable id; a newer notification with the same tag replaces the older one
+        example: tba_backup_health
+    sequence:
+      - action: persistent_notification.create
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          notification_id: "{{ tag }}"
+      - action: notify.mobile_app_pixel_10_pro
+        continue_on_error: true
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          data:
+            tag: "{{ tag }}"
+
   tba_notification_test:
     alias: TBA / FORTRESS / Notification test
     mode: single
     sequence:
-      - action: persistent_notification.create
+      - action: script.tba_notify
         data:
           title: TBA HABITAT — Test
           message: Benign notification test completed.
-          notification_id: tba_notification_test
-      # Exercises the same phone channel the critical alerts use.
-      - action: notify.mobile_app_pixel_10_pro
-        continue_on_error: true
+          tag: tba_notification_test
+
+automation:
+  # Mode transitions are non-critical: they respect the hold and never leave
+  # Guest or Maintenance, which are only set and cleared by hand or by voice.
+  - id: tba_foundation_mode_away_v1
+    alias: TBA / FOUNDATION / Mode away
+    description: "M-01: switch to Away when nobody has been home for 10 minutes."
+    triggers:
+      - trigger: state
+        entity_id: person.wesley
+        from: home
+        for: "00:10:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.tba_automation_hold
+        state: "off"
+      - condition: state
+        entity_id: input_select.tba_operating_mode
+        state:
+          - Home
+          - Night
+      - condition: template
+        value_template: "{{ states.person | selectattr('state', 'eq', 'home') | list | count == 0 }}"
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.tba_operating_mode
         data:
-          title: TBA HABITAT — Test
-          message: Benign notification test completed.
-          data:
-            tag: tba_notification_test
+          option: Away
+    mode: single
+
+  - id: tba_foundation_mode_home_v1
+    alias: TBA / FOUNDATION / Mode home
+    description: "M-02: switch from Away back to Home on arrival."
+    triggers:
+      - trigger: state
+        entity_id: person.wesley
+        to: home
+    conditions:
+      - condition: state
+        entity_id: input_boolean.tba_automation_hold
+        state: "off"
+      - condition: state
+        entity_id: input_select.tba_operating_mode
+        state: Away
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.tba_operating_mode
+        data:
+          option: Home
+    mode: single
+
+  - id: tba_foundation_mode_night_v1
+    alias: TBA / FOUNDATION / Mode night
+    description: >-
+      M-03: switch to Night when the phone has been charging at home for 10
+      minutes between 22:30 and 05:00.
+    triggers:
+      - trigger: state
+        entity_id: sensor.pixel_10_pro_battery_state
+        to:
+          - charging
+          - full
+        for: "00:10:00"
+      - trigger: time
+        at: "22:40:00"
+    conditions:
+      - condition: time
+        after: "22:30:00"
+        before: "05:00:00"
+      - condition: state
+        entity_id: input_boolean.tba_automation_hold
+        state: "off"
+      - condition: state
+        entity_id: input_select.tba_operating_mode
+        state: Home
+      - condition: state
+        entity_id: person.wesley
+        state: home
+      - condition: state
+        entity_id: sensor.pixel_10_pro_battery_state
+        state:
+          - charging
+          - full
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.tba_operating_mode
+        data:
+          option: Night
+    mode: single
+
+  - id: tba_foundation_mode_morning_v1
+    alias: TBA / FOUNDATION / Mode morning
+    description: >-
+      M-04: switch from Night back to Home when the phone is unplugged after
+      05:00, or at 10:00 at the latest.
+    triggers:
+      - trigger: state
+        entity_id: sensor.pixel_10_pro_battery_state
+        to: discharging
+      - trigger: time
+        at: "10:00:00"
+    conditions:
+      - condition: time
+        after: "05:00:00"
+        before: "22:30:00"
+      - condition: state
+        entity_id: input_boolean.tba_automation_hold
+        state: "off"
+      - condition: state
+        entity_id: input_select.tba_operating_mode
+        state: Night
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.tba_operating_mode
+        data:
+          option: Home
+    mode: single
 
 recorder:
   purge_keep_days: 10
