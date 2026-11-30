@@ -162,3 +162,28 @@ automation:
             tag: tba_failed_login
     mode: queued
     max: 5
+
+  - id: tba_sentinel_app_health_v1
+    alias: TBA / SENTINEL / App health
+    description: >-
+      S-07: notify when an app has not been running for 3 minutes. The app
+      state is polled, so very short restarts can be missed.
+    triggers:
+      - trigger: state
+        entity_id:
+          - binary_sensor.matter_server_running
+          - binary_sensor.terminal_ssh_actief
+          - binary_sensor.piper_actief
+          - binary_sensor.speech_to_phrase_actief
+          - binary_sensor.tailscale_actief
+        to: "off"
+        for: "00:03:00"
+    actions:
+      - action: script.tba_notify
+        data:
+          title: TBA SENTINEL — App
+          tag: "tba_app_{{ trigger.entity_id }}"
+          message: >-
+            {{ trigger.to_state.attributes.friendly_name }} draait al 3 minuten niet.
+    mode: queued
+    max: 10

@@ -1,0 +1,156 @@
+# TBA / HABITAT — operations dashboard (blueprint §10)
+# YAML-mode dashboard: edit this file, then refresh the dashboard from its menu.
+title: TBA Habitat
+views:
+  - title: Habitat
+    path: habitat
+    icon: mdi:shield-home
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Bediening
+            icon: mdi:shield-home
+          - type: tile
+            entity: input_select.tba_operating_mode
+            name: Modus
+            features:
+              - type: select-options
+            grid_options:
+              columns: full
+          - type: tile
+            entity: input_boolean.tba_automation_hold
+            name: Automatiseringen op pauze
+            grid_options:
+              columns: full
+          - type: tile
+            entity: person.wesley
+          - type: tile
+            entity: script.tba_notification_test
+            name: Meldingstest
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Fortress — back-up
+            icon: mdi:backup-restore
+          - type: tile
+            entity: sensor.backup_last_successful_automatic_backup
+            name: Laatste geslaagde back-up
+            grid_options:
+              columns: full
+          - type: tile
+            entity: sensor.backup_next_scheduled_automatic_backup
+            name: Volgende back-up
+            grid_options:
+              columns: full
+          - type: tile
+            entity: sensor.backup_backup_manager_state
+            name: Status
+          - type: tile
+            entity: sensor.backup_last_successful_automatic_backup_size
+            name: Grootte
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Sentinel — systeem
+            icon: mdi:server
+          - type: gauge
+            entity: sensor.system_monitor_schijfgebruik
+            name: Schijf
+            severity:
+              green: 0
+              yellow: 70
+              red: 80
+          - type: gauge
+            entity: sensor.system_monitor_geheugengebruik
+            name: Geheugen
+            severity:
+              green: 0
+              yellow: 75
+              red: 90
+          - type: gauge
+            entity: sensor.system_monitor_processor_use
+            name: Processor
+            severity:
+              green: 0
+              yellow: 70
+              red: 90
+          - type: gauge
+            entity: sensor.system_monitor_processortemperatuur
+            name: Temperatuur
+            min: 20
+            max: 90
+            severity:
+              green: 20
+              yellow: 65
+              red: 75
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Sentinel — netwerk
+            icon: mdi:router-wireless
+          - type: tile
+            entity: binary_sensor.fritzbox_verbinding
+            name: Internet
+          - type: tile
+            entity: sensor.fritzbox_bedrijfstijd_van_verbinding
+            name: Verbonden sinds
+          - type: tile
+            entity: sensor.fritzbox_downloadsnelheid
+            name: Download
+          - type: tile
+            entity: sensor.fritzbox_uploadsnelheid
+            name: Upload
+          - type: tile
+            entity: binary_sensor.tailscale_actief
+            name: Tailscale
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Sentinel — apps
+            icon: mdi:puzzle
+          - type: tile
+            entity: binary_sensor.matter_server_running
+            name: Matter Server
+          - type: tile
+            entity: binary_sensor.piper_actief
+            name: Piper
+          - type: tile
+            entity: binary_sensor.speech_to_phrase_actief
+            name: Speech-to-Phrase
+          - type: tile
+            entity: binary_sensor.terminal_ssh_actief
+            name: Terminal & SSH
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Sentinel — updates
+            icon: mdi:update
+          - type: entity-filter
+            state_filter:
+              - "on"
+            show_empty: true
+            card:
+              type: entities
+              title: Klaar om te installeren
+            entities:
+              - update.home_assistant_core_update
+              - update.home_assistant_operating_system_update
+              - update.home_assistant_supervisor_update
+              - update.matter_server_update
+              - update.terminal_ssh_update
+              - update.piper_update
+              - update.speech_to_phrase_update
+              - update.tailscale_update
+              - update.fritzbox_fritz_os
+              - update.home_assistant_skyconnect_0a9e099f_firmware
+              - update.ha_mcp_manage_home_assistant_with_ai
+            grid_options:
+              columns: full

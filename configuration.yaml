@@ -13,3 +13,13 @@ frontend:
 automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
+
+# TBA operations dashboard (blueprint §10); the default dashboard stays UI-managed
+lovelace:
+  dashboards:
+    tba-habitat:
+      mode: yaml
+      title: TBA Habitat
+      icon: mdi:shield-home
+      show_in_sidebar: true
+      filename: dashboards/tba_habitat.yaml
