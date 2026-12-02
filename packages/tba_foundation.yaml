@@ -185,3 +185,11 @@ recorder:
   purge_keep_days: 10
   auto_purge: true
   auto_repack: true
+  # High-churn values with no history worth keeping. They stay live on the
+  # dashboard; only their state history is dropped.
+  exclude:
+    entities:
+      - sensor.fritzbox_downloadsnelheid
+      - sensor.fritzbox_uploadsnelheid
+      - sensor.fritzbox_uptime
+      - sensor.fritzbox_bedrijfstijd_van_verbinding
